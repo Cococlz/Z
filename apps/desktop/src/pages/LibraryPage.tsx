@@ -89,7 +89,7 @@ function DocRow({
   backendUrl: string
   selected: boolean
   onToggleSelect: (id: string) => void
-  onDelete: (id: string) => void
+  onDelete: (id: string) => void | Promise<void>
   onRename: (id: string, newName: string) => Promise<void>
   onEditTags: (doc: Document) => void
   onOpenReader: (doc: Document) => void
@@ -124,8 +124,13 @@ function DocRow({
     if (!window.confirm(`确认删除「${doc.name}」及其所有解析数据？`)) return
     setDeleting(true)
     try {
-      await fetch(`${backendUrl}/api/v1/documents/${doc.id}`, { method: 'DELETE' })
+      const resp = await fetch(`${backendUrl}/api/v1/documents/${doc.id}`, { method: 'DELETE' })
+      if (!resp.ok && resp.status !== 404) {
+        throw new Error(`删除失败 (${resp.status})`)
+      }
       onDelete(doc.id)
+    } catch (err: any) {
+      alert(err?.message || '删除失败，请重试')
     } finally {
       setDeleting(false)
     }
@@ -364,7 +369,7 @@ function DocCard({
   doc: Document
   selected: boolean
   onToggleSelect: (id: string) => void
-  onDelete: (id: string) => void
+  onDelete: (id: string) => void | Promise<void>
   onRename: (id: string, newName: string) => Promise<void>
   onEditTags: (doc: Document) => void
   onOpenReader: (doc: Document) => void
@@ -631,9 +636,14 @@ function DocCard({
             </button>
           </div>
           <button
-            onClick={(e) => {
+            onClick={async (e) => {
               e.stopPropagation()
-              onDelete(doc.id)
+              if (!window.confirm(`确认删除「${doc.name}」及其所有解析数据？`)) return
+              try {
+                await onDelete(doc.id)
+              } catch (err: any) {
+                alert(err?.message || '删除失败，请重试')
+              }
             }}
             className="p-1.5 rounded-lg text-zinc-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition"
             title="删除文档"
@@ -654,7 +664,7 @@ export default function LibraryPage({ backendUrl: propUrl }: { backendUrl?: stri
   const {
     documents, loading, error, fetchDocuments, removeDocument,
     selectedTag, setSelectedTag, onlyFavorites, setOnlyFavorites,
-    updateDocTags, renameDocument, batchDeleteDocuments, batchUpdateTags,
+    updateDocTags, renameDocument, deleteDocument, batchDeleteDocuments, batchUpdateTags,
     exportAllNotes, exportSelectedNotes, setActivePage, setTargetReaderDoc,
   } = useDocStore()
 
@@ -1230,7 +1240,7 @@ export default function LibraryPage({ backendUrl: propUrl }: { backendUrl?: stri
                       doc={doc}
                       selected={selectedDocIds.has(doc.id)}
                       onToggleSelect={handleToggleSelect}
-                      onDelete={removeDocument}
+                      onDelete={deleteDocument}
                       onRename={async (id, newName) => {
                         await renameDocument(id, newName)
                         showToast(`文档已更名为: ${newName}`)

@@ -84,6 +84,7 @@ interface DocStore {
   addDocument: (doc: Document) => void
   updateDocStatus: (id: string, status: DocStatus, error?: string) => void
   removeDocument: (id: string) => void
+  deleteDocument: (id: string) => Promise<void>
 
   // 知识资产管理：收藏、标签与全库笔记导出
   selectedTag: string | null
@@ -188,6 +189,15 @@ export const useDocStore = create<DocStore>((set, get) => ({
 
   removeDocument: (id) =>
     set((s) => ({ documents: s.documents.filter((d) => d.id !== id) })),
+  deleteDocument: async (id) => {
+    const { backendUrl } = get()
+    if (!backendUrl) throw new Error('后端服务未就绪')
+    const res = await fetch(`${backendUrl}/api/v1/documents/${id}`, { method: 'DELETE' })
+    if (!res.ok && res.status !== 404) {
+      throw new Error(`删除失败 (${res.status})`)
+    }
+    set((s) => ({ documents: s.documents.filter((d) => d.id !== id) }))
+  },
 
   selectedTag: null,
   setSelectedTag: (tag) => set({ selectedTag: tag }),
